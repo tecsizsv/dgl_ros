@@ -97,6 +97,7 @@ class GraspClient(Node):
         self.is_grasp_cycle_active = False # an action is running or not
         self.has_valid_intrinsics = False # successful camera parameter update
         self.is_motion_phase_active = False # motion phase started or not
+        self.is_motion_phase_completed = False # only true when the motion phase was successful
 
         # Initialize grasp cycle counters
         self.cycle_id = 0
@@ -270,7 +271,7 @@ class GraspClient(Node):
     def detection_callback(self, msg):
         """Start a grasp cycle for the first detection if no cycle or motion is in progress."""
 
-        if self.is_grasp_cycle_active or self.is_motion_phase_active or not self.has_valid_intrinsics:
+        if self.is_grasp_cycle_active or self.is_motion_phase_active or not self.has_valid_intrinsics or self.is_motion_phase_completed:
             return
 
         # Ignore empty detection arrays
@@ -499,18 +500,16 @@ class GraspClient(Node):
             self.publish_grasp_markers(result.grasp_candidates)
 
             if self.execute_grasp(result.grasp_candidates[0]):
+                self.is_motion_phase_completed = True  # so that no new cycle starts
                 self.successful_cycles += 1
-                self.is_motion_phase_active = True  # so that no new cycle starts
-            else:            
-                self.is_motion_phase_active = False # TODO: delete? 
 
         except Exception as e:
             self.get_logger().error(f"Unexpected error: {e}")
             self.metrics.outcome = "ERROR"
-            self.is_motion_phase_active = True
         finally:
             self._log_cycle_end()
-            self.is_grasp_cycle_active = False          
+            self.is_grasp_cycle_active = False      
+            self.is_motion_phase_active = False    
 
     def feedback_callback(self, feedback_msg):
         """Log the feedback received from the action server."""
