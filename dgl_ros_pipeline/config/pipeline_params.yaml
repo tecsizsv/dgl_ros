@@ -23,9 +23,9 @@ grasp_client:
     z_min: -0.28                    # lower workspace boundary along world z [m]
     z_max: 0.2                      # upper workspace boundary along world z [m] (height of the tallest expected object)
     margin: 0.05                    # extra space added around the projected bbox in x and y [m]
-    table_pos: [0.37, 0.0, -0.33]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
+    table_pos: [0.37, 0.0, -0.30]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
     table_dim: [0.7, 1.0, 0.1]      # table collision box dimensions: x, y, z [m]
-    camera_pos: [0.0, 0.43, 0.0]   # table collision box center in world frame [m]
+    camera_pos: [0.22, 0.615, 0.0]   # table collision box center in world frame [m]
     camera_dim: [0.2, 0.2, 1.0]      # table collision box dimensions: x, y, z [m]
     safe_zone_pos: [-0.23, 0.0, 0.0]   # table collision box center in world frame [m]
     safe_zone_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]

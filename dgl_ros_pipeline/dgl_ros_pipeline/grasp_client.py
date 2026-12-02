@@ -118,11 +118,10 @@ class GraspClient(Node):
         self.is_robot_program_running = False
         self.is_moveit_initialized = False
         self.last_joint_state_time = None
-
+        self.enable_execution = True
 
         # Initialize grasp cycle counters
         self.cycle_id = 0
-        self.experiment_id = self.get_parameter('experiment_id').value
         self.successful_cycles = 0 
         self.metrics = CycleMetrics()
 
@@ -184,11 +183,6 @@ class GraspClient(Node):
             self.get_logger().info('Waiting for robot connection...')
         else:
             self.get_logger().info('Running without MoveItPy.')
-        # self.get_logger().info(f'Send robot to test configuration after {self.delay_between_movements} seconds...')
-        # time.sleep(self.delay_between_movements)
-        # if not self._move_to_state('test_configuration'):
-        #     # self.get_logger().error('Failed to move to test configuration. Check MoveItPy and robot connection.')
-        #     raise RuntimeError('Failed to move to test configuration.')
         
         self.get_logger().info('Grasp client is ready to receive detections.')
 
@@ -215,9 +209,20 @@ class GraspClient(Node):
 
         self.get_logger().info('Initializing MoveItPy...')
 
+        config = json.loads(self.moveit_config_json)
+
+        config.setdefault("planning_scene_monitor_options", {})[
+            "monitored_planning_scene_topic"
+        ] = "/grasp_planner/monitored_planning_scene"
+
+        config.setdefault("plan_request_params", {})["planning_time"] = 15.0
+        config.setdefault("trajectory_execution", {})[
+            "allowed_execution_duration_scaling"
+        ] = 3.0
+
         self.moveit = MoveItPy(
             node_name="grasp_planner",
-            config_dict=json.loads(self.moveit_config_json)
+            config_dict=config
         )
 
         self.robot_arm = self.moveit.get_planning_component("ur_onrobot_manipulator")
@@ -235,8 +240,15 @@ class GraspClient(Node):
         self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
         self._add_collision_object("safe_zone", self.world_frame, self.safe_zone_pos, self.safe_zone_dim)
 
-        self.is_moveit_initialized = True
         self.get_logger().info('MoveItPy initialized.')
+
+        self.get_logger().info(f'Send robot to test configuration after {self.delay_between_movements} seconds...')
+        time.sleep(self.delay_between_movements)
+        if not self._move_to_state('initial_configuration'):
+            # self.get_logger().error('Failed to move to test configuration. Check MoveItPy and robot connection.')
+            raise RuntimeError('Failed to move to test configuration.')
+
+        self.is_moveit_initialized = True
 
     def _add_collision_object(self, object_id, frame_id, position, dimensions):
         """Add collision objects to the planning scene."""
@@ -643,6 +655,11 @@ class GraspClient(Node):
 # region Grasp execution
     def execute_grasp(self,grasp_candidate):
         """Execute the grasp sequence and return whether it succeeded."""
+        # Check planning scene objects
+        with self.psm.read_only() as scene:
+            scene_msg = scene.planning_scene_message
+            object_ids = [obj.id for obj in scene_msg.world.collision_objects]
+            self.get_logger().info(f"Planning scene objects: {object_ids}")
 
         # Publish the target pose for visualization and debug purposes
         self._target_pose_pub.publish(grasp_candidate)
@@ -658,6 +675,8 @@ class GraspClient(Node):
         time.sleep(self.delay_between_movements)
         if not self._move_arm(grasp_candidate, "pregrasp_frame", step="pregrasp"): # Move the end of the tcp to the target pose
             return False
+        
+        return True
 
         self.get_logger().info("3. Moving gripper to the grasp pose.")
         time.sleep(self.delay_between_movements)
@@ -697,6 +716,12 @@ class GraspClient(Node):
             self.metrics.moveit_error_code = str(plan_result.error_code.val)
             return False
 
+        if not self.enable_execution:
+            self.get_logger().warning("DRY RUN: Execution disabled.")
+            self.metrics.outcome = "EXECUTION_DISABLED"
+            self.is_motion_phase_completed = True
+            return False
+
         self.get_logger().info("Planning succeeded. Executing plan on arm...")
 
         # Execution
@@ -719,7 +744,6 @@ class GraspClient(Node):
 
         self.robot_gripper.set_start_state_to_current_state()
         self.robot_gripper.set_goal_state(configuration_name=state)
-
   
         # Planning
         planning_start = perf_counter()
@@ -733,7 +757,12 @@ class GraspClient(Node):
             self.metrics.moveit_error_code = str(plan_result.error_code.val)
             return False
 
-        
+        if not self.enable_execution:
+            self.get_logger().warning("DRY RUN: Execution disabled.")
+            self.metrics.outcome = "EXECUTION_DISABLED"
+            self.is_motion_phase_completed = True
+            return False
+
         self.get_logger().info(f"Planning succeeded. Executing plan on gripper...")
         # Execution
         execution_start = perf_counter()
@@ -769,6 +798,12 @@ class GraspClient(Node):
             return False
 
         # Execution
+        if not self.enable_execution:
+            self.get_logger().warning("DRY RUN: Execution disabled.")
+            self.metrics.outcome = "EXECUTION_DISABLED"
+            self.is_motion_phase_completed = True
+            return False
+
         execution_status = self.moveit.execute(plan_result.trajectory, controllers=["scaled_joint_trajectory_controller"])
 
         if not execution_status: # only True when SUCCEEDED otherwise False

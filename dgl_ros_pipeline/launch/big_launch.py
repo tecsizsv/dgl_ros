@@ -209,7 +209,11 @@ def generate_launch_description():
         ros_arguments=[
             '--log-level', 'warn',
             '--log-level', ['grasp_client:=', LaunchConfiguration('log_level')]
-        ]
+        ],
+        remappings=[
+            ('/monitored_planning_scene',
+            '/grasp_planner/monitored_planning_scene'),
+        ],
     )
 
     wait_for_camera = ExecuteProcess(
