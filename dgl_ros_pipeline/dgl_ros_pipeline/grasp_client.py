@@ -1,6 +1,7 @@
 # Added some notes based on the ROS tutorials (https://docs.ros.org/en/kilted/Tutorials/)
 import json
 import rclpy
+import time
 import numpy as np
 import logging
 from pathlib import Path
@@ -20,6 +21,9 @@ from moveit_msgs.msg import CollisionObject
 from shape_msgs.msg import SolidPrimitive
 from time import perf_counter
 from dataclasses import dataclass, asdict
+from std_msgs.msg import Bool
+from sensor_msgs.msg import JointState
+from rclpy.qos import QoSProfile, DurabilityPolicy
 
 @dataclass
 class CycleMetrics:
@@ -67,8 +71,14 @@ class GraspClient(Node):
                 ('margin', 0.05),
                 ('table_pos', [0.37, 0.0, -0.05]),
                 ('table_dim', [0.7, 1.0, 0.1]),
+                ('camera_pos', [0.0, 0.43, 0.0]),
+                ('camera_dim', [0.2, 0.2, 1.0]),
+                ('safe_zone_pos', [-0.23, 0.0, 0.0]),
+                ('safe_zone_dim', [0.1, 2.0, 2.0]),
                 ('lift_height', 0.1),
+                ('run_moveit', True),
                 ('moveit_config_json', ''),
+                ('delay_between_movements', 10.0),
                 ('enable_file_logging', False),
                 ('log_dir', '/workspaces/vision-based-rgp-devcontainer/src/dgl_ros/dgl_ros_pipeline/logfiles'),
                 ('experiment_id', ''),
@@ -80,12 +90,19 @@ class GraspClient(Node):
         self.z_min = self.get_parameter('z_min').value
         self.z_max = self.get_parameter('z_max').value
         self.margin = self.get_parameter('margin').value
+        self.camera_pos = self.get_parameter('camera_pos').value
+        self.camera_dim = self.get_parameter('camera_dim').value
+        self.safe_zone_pos = self.get_parameter('safe_zone_pos').value
+        self.safe_zone_dim = self.get_parameter('safe_zone_dim').value
         self.table_pos = self.get_parameter('table_pos').value
         self.table_dim = self.get_parameter('table_dim').value
         self.lift_height = self.get_parameter('lift_height').value
-        moveit_config_json = self.get_parameter("moveit_config_json").value
+        self.run_moveit = self.get_parameter('run_moveit').value
+        self.moveit_config_json = self.get_parameter("moveit_config_json").value
+        self.delay_between_movements = self.get_parameter('delay_between_movements').value
         self.enable_file_logging = self.get_parameter('enable_file_logging').value
-        log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
+        self.experiment_id = self.get_parameter('experiment_id').value
+        self.log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
 
         # Initialize camera intrinsics: updated from the CameraInfo message (/camera/camera/color/camera_info)
         self.fx = None
@@ -98,6 +115,10 @@ class GraspClient(Node):
         self.has_valid_intrinsics = False # successful camera parameter update
         self.is_motion_phase_active = False # motion phase started or not
         self.is_motion_phase_completed = False # only true when the motion phase was successful
+        self.is_robot_program_running = False
+        self.is_moveit_initialized = False
+        self.last_joint_state_time = None
+
 
         # Initialize grasp cycle counters
         self.cycle_id = 0
@@ -121,6 +142,10 @@ class GraspClient(Node):
             Detection2DArray, 'detections', self.detection_callback, 10)
         self._camera_info_sub = self.create_subscription(
             CameraInfo, '/camera/camera/color/camera_info', self.camera_info_callback, 10)
+        self._robot_program_sub = self.create_subscription(
+            Bool, '/io_and_status_controller/robot_program_running', self.robot_program_callback, QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self._joint_state_sub = self.create_subscription(
+            JointState,'/joint_states', self.joint_state_callback, 10)
         
         self._grasp_marker_pub = self.create_publisher(
             MarkerArray, 'grasp_markers', 10)
@@ -129,14 +154,12 @@ class GraspClient(Node):
         self._collision_object_pub= self.create_publisher(
             CollisionObject, '/collision_object', 10)
 
-        # Initialize MoveItPy
-        self._initialize_moveit(moveit_config_json)
-        self._move_to_state('test_configuration')
-
+        # # Initialize MoveItPy
+        # self._initialize_moveit(self.moveit_config_json)
            
         # Configure file logger
         if self.enable_file_logging:
-            self._setup_file_logger(log_dir)
+            self._setup_file_logger(self.log_dir)
             
         # Log node configuration
         self.get_logger().info(
@@ -147,23 +170,54 @@ class GraspClient(Node):
             f'  Workspace margin:   {self.margin} m\n'
             f'  Table position:     {self.table_pos}\n'
             f'  Table dimensions:   {self.table_dim}\n'
-            f'  Lift height:        {self.lift_height}\n'
+            f'  Lift height:        {self.lift_height} m\n'
+            f'  Run MoveIt:         {self.run_moveit}\n'
             f'  File logging:       {self.enable_file_logging}\n'
             f'  Detections topic:   {self._detection_sub.topic_name}\n'
             f'  Camera info topic:  {self._camera_info_sub.topic_name}\n'
-            f'  Grasp markers:      {self._grasp_marker_pub.topic_name}'
+            f'  Grasp markers:      {self._grasp_marker_pub.topic_name}\n'
+            f'  Movement delay:     {self.delay_between_movements} seconds'
         )
+        
+        if self.run_moveit:
+            self._initialization_timer = self.create_timer(1.0, self._initialize_moveit)
+            self.get_logger().info('Waiting for robot connection...')
+        else:
+            self.get_logger().info('Running without MoveItPy.')
+        # self.get_logger().info(f'Send robot to test configuration after {self.delay_between_movements} seconds...')
+        # time.sleep(self.delay_between_movements)
+        # if not self._move_to_state('test_configuration'):
+        #     # self.get_logger().error('Failed to move to test configuration. Check MoveItPy and robot connection.')
+        #     raise RuntimeError('Failed to move to test configuration.')
+        
+        self.get_logger().info('Grasp client is ready to receive detections.')
 
-    def _initialize_moveit(self, moveit_config_json):
-        """Initialize MoveItPy, planning components and the planning scene monitor."""
-        if not moveit_config_json:
+
+    def _initialize_moveit(self):
+        """Initialize MoveItPy, planning components and the planning scene monitor when the robot is available."""
+
+        if self.last_joint_state_time is None:
+            self.get_logger().info('Waiting for joint states...', throttle_duration_sec=5.0)
+            return
+
+        if perf_counter() - self.last_joint_state_time > 1.0:
+            self.get_logger().info('Joint state data is outdated.', throttle_duration_sec=5.0)
+            return
+
+        if not self.is_robot_program_running:
+            self.get_logger().info('Waiting for robot program to start...', throttle_duration_sec=5.0)
+            return
+
+        self._initialization_timer.cancel()
+
+        if not self.moveit_config_json:
             raise RuntimeError("Missing MoveItPy configuration.")
 
         self.get_logger().info('Initializing MoveItPy...')
 
         self.moveit = MoveItPy(
             node_name="grasp_planner",
-            config_dict=json.loads(moveit_config_json)
+            config_dict=json.loads(self.moveit_config_json)
         )
 
         self.robot_arm = self.moveit.get_planning_component("ur_onrobot_manipulator")
@@ -176,19 +230,24 @@ class GraspClient(Node):
         self.psm.start_scene_monitor("/planning_scene")
         self.psm.start_state_monitor("/joint_states", "/attached_collision_object")
 
-        # Add table to the planning scene
-        self._add_collision_object()
+        # Add collision objects to the planning scene
+        self._add_collision_object("table", self.world_frame, self.table_pos, self.table_dim)
+        self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
+        self._add_collision_object("safe_zone", self.world_frame, self.safe_zone_pos, self.safe_zone_dim)
 
-    def _add_collision_object(self):
-        """Add the table as a collision object to the planning scene."""
+        self.is_moveit_initialized = True
+        self.get_logger().info('MoveItPy initialized.')
+
+    def _add_collision_object(self, object_id, frame_id, position, dimensions):
+        """Add collision objects to the planning scene."""
 
         with self.psm.read_write() as scene:
             collision_object = CollisionObject()
-            collision_object.header.frame_id = "world"
-            collision_object.id = "table"
+            collision_object.header.frame_id = frame_id
+            collision_object.id = object_id
 
             box_pose = Pose()
-            x, y, z = self.table_pos
+            x, y, z = position
             box_pose.position = Point(x=x, y=y, z=z)
             box_pose.orientation.x = 0.0
             box_pose.orientation.y = 0.0
@@ -197,7 +256,7 @@ class GraspClient(Node):
 
             box = SolidPrimitive()
             box.type = SolidPrimitive.BOX
-            box.dimensions = self.table_dim
+            box.dimensions = dimensions
 
             collision_object.primitives.append(box)
             collision_object.primitive_poses.append(box_pose)
@@ -270,7 +329,15 @@ class GraspClient(Node):
 
     def detection_callback(self, msg):
         """Start a grasp cycle for the first detection if no cycle or motion is in progress."""
+        if self.run_moveit and (
+            not self.is_moveit_initialized
+            or not self.is_robot_program_running
+        ):
+            return
 
+        # if self.run_moveit and not self.is_moveit_initialized:
+        #     return
+         
         if self.is_grasp_cycle_active or self.is_motion_phase_active or not self.has_valid_intrinsics or self.is_motion_phase_completed:
             return
 
@@ -297,6 +364,16 @@ class GraspClient(Node):
 
         self.is_grasp_cycle_active = True
         self.send_goal(workspace)
+
+    def robot_program_callback(self, msg):
+        self.is_robot_program_running = msg.data
+        self.get_logger().info(
+        f'Robot program running: {msg.data}'
+    )
+    
+    def joint_state_callback(self, msg):
+        if msg.name and len(msg.name) == len(msg.position):
+            self.last_joint_state_time = perf_counter()
 # endregion
 
 # region Workspace calculation
@@ -499,9 +576,12 @@ class GraspClient(Node):
 
             self.publish_grasp_markers(result.grasp_candidates)
 
-            if self.execute_grasp(result.grasp_candidates[0]):
-                self.is_motion_phase_completed = True  # so that no new cycle starts
-                self.successful_cycles += 1
+            if self.run_moveit:
+                if self.execute_grasp(result.grasp_candidates[0]):
+                    self.is_motion_phase_completed = True  # so that no new cycle starts
+                    self.successful_cycles += 1
+            else:
+                self.metrics.outcome = "GRASP_FOUND_NO_EXECUTION"
 
         except Exception as e:
             self.get_logger().error(f"Unexpected error: {e}")
@@ -570,22 +650,27 @@ class GraspClient(Node):
         self.is_motion_phase_active = True  # Set the flag to indicate that MoveIt execution has started
         self.get_logger().info("◯★•✦.․✦•★◯ Grasping sequence started. ◯★•✦.․✦•★◯\n" \
             "1. Opening gripper before moving the arm.")
+        time.sleep(self.delay_between_movements)
         if not self._move_gripper("open", step="open"):
             return False
         
         self.get_logger().info("2. Moving arm close to the grasp pose.")
+        time.sleep(self.delay_between_movements)
         if not self._move_arm(grasp_candidate, "pregrasp_frame", step="pregrasp"): # Move the end of the tcp to the target pose
             return False
 
         self.get_logger().info("3. Moving gripper to the grasp pose.")
+        time.sleep(self.delay_between_movements)
         if not self._move_arm(grasp_candidate, "grasp_frame", step="grasp"): # Move the hand of the robot to the grasping pose
             return False
 
         self.get_logger().info("4. Closing gripper around object.")
+        time.sleep(self.delay_between_movements)
         if not self._move_gripper("closed", step="close"):
             return False
 
         self.get_logger().info("5. Lifting the object.")
+        time.sleep(self.delay_between_movements)
         grasp_candidate.pose.position.z = self.lift_height
         if not self._move_arm(grasp_candidate, "grasp_frame", step="lift"):
             return False
