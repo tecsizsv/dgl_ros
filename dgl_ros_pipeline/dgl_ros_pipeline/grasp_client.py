@@ -116,7 +116,6 @@ class GraspClient(Node):
         self.is_motion_phase_completed = False # only true when the motion phase was successful
         self.is_robot_program_running = False
         self.is_moveit_initialized = False
-        self.enable_execution = True
 
         # Initialize grasp cycle counters
         self.cycle_id = 0
@@ -218,6 +217,7 @@ class GraspClient(Node):
         self._add_collision_object("table", self.world_frame, self.table_pos, self.table_dim)
         self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
         self._add_collision_object("back_wall", self.world_frame, self.back_wall_pos, self.back_wall_dim)
+        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.46])
 
         self.get_logger().info('MoveItPy initialized.')
 
@@ -324,9 +324,6 @@ class GraspClient(Node):
         if self.run_moveit and ( not self.is_moveit_initialized or not self.is_robot_program_running ):
             return
 
-        # if self.run_moveit and not self.is_moveit_initialized:
-        #     return
-         
         if self.is_grasp_cycle_active or self.is_motion_phase_active or not self.has_valid_intrinsics or self.is_motion_phase_completed:
             return
 
@@ -646,8 +643,6 @@ class GraspClient(Node):
         if not self._move_arm(grasp_candidate, "pregrasp_frame", step="pregrasp"): # Move the end of the tcp to the target pose
             return False
         
-        return True
-
         self.get_logger().info("3. Moving gripper to the grasp pose.")
         time.sleep(self.delay_between_movements)
         if not self._move_arm(grasp_candidate, "grasp_frame", step="grasp"): # Move the hand of the robot to the grasping pose
@@ -660,7 +655,7 @@ class GraspClient(Node):
 
         self.get_logger().info("5. Lifting the object.")
         time.sleep(self.delay_between_movements)
-        grasp_candidate.pose.position.z = self.lift_height
+        grasp_candidate.pose.position.z += self.lift_height
         if not self._move_arm(grasp_candidate, "grasp_frame", step="lift"):
             return False
         
@@ -684,12 +679,6 @@ class GraspClient(Node):
             self.get_logger().warning(f"✖ ✖ ✖ {step} planning failed. ✖ ✖ ✖")
             self.metrics.outcome = f"{step.upper()}_PLANNING_FAILED"
             self.metrics.moveit_error_code = str(plan_result.error_code.val)
-            return False
-
-        if not self.enable_execution:
-            self.get_logger().warning("DRY RUN: Execution disabled.")
-            self.metrics.outcome = "EXECUTION_DISABLED"
-            self.is_motion_phase_completed = True
             return False
 
         self.get_logger().info("Planning succeeded. Executing plan on arm...")
@@ -725,12 +714,6 @@ class GraspClient(Node):
             self.get_logger().warning(f"✖ ✖ ✖ {step} planning failed. ✖ ✖ ✖")
             self.metrics.outcome = f"{step.upper()}_PLANNING_FAILED"
             self.metrics.moveit_error_code = str(plan_result.error_code.val)
-            return False
-
-        if not self.enable_execution:
-            self.get_logger().warning("DRY RUN: Execution disabled.")
-            self.metrics.outcome = "EXECUTION_DISABLED"
-            self.is_motion_phase_completed = True
             return False
 
         self.get_logger().info(f"Planning succeeded. Executing plan on gripper...")
