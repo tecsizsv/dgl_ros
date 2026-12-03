@@ -27,8 +27,8 @@ grasp_client:
     table_dim: [0.7, 1.0, 0.1]      # table collision box dimensions: x, y, z [m]
     camera_pos: [0.22, 0.615, 0.0]   # table collision box center in world frame [m]
     camera_dim: [0.2, 0.2, 1.0]      # table collision box dimensions: x, y, z [m]
-    safe_zone_pos: [-0.23, 0.0, 0.0]   # table collision box center in world frame [m]
-    safe_zone_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
+    back_wall_pos: [-0.23, 0.0, 0.0]   # table collision box center in world frame [m]
+    back_wall_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
     lift_height: 0.05               # height to lift the object to
     run_moveit: True                       # run MoveIt to plan and execute the grasp
     enable_file_logging: True       # enable runtime logging to file
