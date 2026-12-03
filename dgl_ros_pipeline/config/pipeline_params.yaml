@@ -7,12 +7,12 @@ camera_base_tf:
   ros__parameters:
     # 5G lab: x 0.0, y 0.0, z 1.95, roll 0.0, pitch 1.5707963, yaw 0.0
     # Other camera:
-    x: 0.22                         # [m]       
-    y: 0.615                        # [m]  
-    z: 0.18                         # camera height above the table [m]
-    roll: 0.00                      # rotation around the x-axis [rad]
-    pitch: 0.6                      # rotation around the y-axis [rad]
-    yaw: -0.785                  # rotation around the z-axis [rad]
+    x: 0.1466                       # [m] 0.22       
+    y: 0.6223                        # [m]  0.615 
+    z: 0.42913                         # camera height above the table [m] 0.18
+    roll: -0.04029                      # rotation around the x-axis [rad] 0.0
+    pitch: 0.60225                      # rotation around the y-axis [rad] 0.6
+    yaw: -0.72404                 # rotation around the z-axis [rad] - 0.785
 
 agent:
   ros__parameters:
@@ -20,17 +20,17 @@ agent:
 
 grasp_client:
   ros__parameters:
-    z_min: -0.28                    # lower workspace boundary along world z [m]
+    z_min: -0.05                   # lower workspace boundary along world z [m]
     z_max: 0.2                      # upper workspace boundary along world z [m] (height of the tallest expected object)
     margin: 0.05                    # extra space added around the projected bbox in x and y [m]
-    table_pos: [0.37, 0.0, -0.30]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
+    table_pos: [0.37, 0.0, -0.05]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
     table_dim: [0.7, 1.0, 0.1]      # table collision box dimensions: x, y, z [m]
-    camera_pos: [0.22, 0.615, 0.0]   # table collision box center in world frame [m]
+    camera_pos: [0.22, 0.615, 0.28]   # table collision box center in world frame [m]
     camera_dim: [0.2, 0.2, 1.0]      # table collision box dimensions: x, y, z [m]
-    back_wall_pos: [-0.23, 0.0, 0.0]   # table collision box center in world frame [m]
+    back_wall_pos: [-0.23, 0.0, 0.28]   # table collision box center in world frame [m]
     back_wall_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
     lift_height: 0.05               # height to lift the object to
-    run_moveit: True                       # run MoveIt to plan and execute the grasp
+    run_moveit: False                       # run MoveIt to plan and execute the grasp
     enable_file_logging: True       # enable runtime logging to file
     delay_between_movements: 5.0    # delay between movements in seconds
 
@@ -39,7 +39,7 @@ object_detector:
     # Other options: yolo26m-objv1-150.pt (Objects365), yolo26m.pt (COCO), yolov8s-world.pt (World)
     model: yolo26m-objv1-150.pt        
     # Class prompts, only used with a YOLO-World model
-    classes: ["cardboard box", "battery", "bottle", "rod", "mug"]
+    classes: ["cardboard box", "battery", "bottle", "rod", "mug", "cup", "plastic bottle"]
     
     confidence_threshold: 0.45              # detection confidence threshold (0..1)
     device: "cuda:0"                        # device to run YOLO on: "cuda:0" (GPU) or "cpu"

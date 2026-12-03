@@ -50,10 +50,11 @@ class ObjectDetector(Node):
         self.crop_x1, self.crop_y1, self.crop_x2, self.crop_y2 = self.get_parameter('crop_bounds').value
         self.filter_by_position = self.get_parameter('filter_by_position').value
         self.x_limit_min, self.x_limit_max, self.y_limit_min,  self.y_limit_max = self.get_parameter('position_limits').value
+        self.classes = self.get_parameter('classes').value
+        self.experiment_id = self.get_parameter('experiment_id').value
         self.enable_file_logging = self.get_parameter('enable_file_logging').value
         log_dir = Path(self.get_parameter('log_dir').value)/ 'object_detector'
 
-        self.experiment_id = self.get_parameter('experiment_id').value
 
 
         # Initialize YOLO model
@@ -62,7 +63,7 @@ class ObjectDetector(Node):
             self._model = YOLO(model_name)
 
             if '-world' in model_name:
-                self._model.set_classes(self.get_parameter('classes').value)
+                self._model.set_classes(self.classes)
         
         # Initialize subscribers and publishers
         self._image_sub =self.create_subscription(
@@ -183,6 +184,10 @@ class ObjectDetector(Node):
                     class_id = int(box.cls[0])
                     class_name = result.names[class_id]
                     score = float(box.conf[0])
+
+                    # Reject detections that are not in the specified classes
+                    if self.classes and class_name not in self.classes:
+                        continue
 
                     # Annotate the image with bounding boxes and class labels with confidence score
                     label = f"{class_name}: {score:.2f}"
