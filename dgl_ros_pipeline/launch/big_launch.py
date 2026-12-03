@@ -56,7 +56,8 @@ def generate_launch_description():
     bag_play = ExecuteProcess(
         cmd=["ros2", "bag", "play", rosbag_path,
             "--loop", "--rate", "0.3",
-            "--progress-bar-update-rate", "0"
+            "--progress-bar-update-rate", "0",
+            "--regex", "^(/camera/.*|/tf_static)$",  # Play back only camera and static tf
         ],
         output="screen",
         condition=IfCondition(LaunchConfiguration('use_bag'))
@@ -91,6 +92,7 @@ def generate_launch_description():
             "--frame-id", "world",
             "--child-frame-id", "camera_link",
         ],
+        condition=UnlessCondition(LaunchConfiguration('use_bag')),
     )
 
     moveit = IncludeLaunchDescription(

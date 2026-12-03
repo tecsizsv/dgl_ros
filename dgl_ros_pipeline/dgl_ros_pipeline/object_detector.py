@@ -32,7 +32,7 @@ class ObjectDetector(Node):
                 ('device', 'cuda:0'),
                 ('use_yolo', False),
                 ('use_crop', False),
-                ('crop_bounds', [440, 20, 1090, 720]),
+                ('crop_bounds', [0.25, 0.75, 0.25, 0.75]),
                 ('filter_by_position', False),
                 ('position_limits', [0.25, 0.75, 0.25, 0.75]),
                 ('enable_file_logging', False),
@@ -47,7 +47,7 @@ class ObjectDetector(Node):
         self.device = self.get_parameter('device').value
         self.use_yolo = self.get_parameter('use_yolo').value
         self.use_crop = self.get_parameter('use_crop').value
-        self.crop_x1, self.crop_y1, self.crop_x2, self.crop_y2 = self.get_parameter('crop_bounds').value
+        self.x_crop_min, self.x_crop_max, self.y_crop_min, self.y_crop_max = self.get_parameter('crop_bounds').value
         self.filter_by_position = self.get_parameter('filter_by_position').value
         self.x_limit_min, self.x_limit_max, self.y_limit_min,  self.y_limit_max = self.get_parameter('position_limits').value
         self.classes = self.get_parameter('classes').value
@@ -114,8 +114,16 @@ class ObjectDetector(Node):
         try:
             # Convert ROS Image to OpenCV format
             image = self._bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+            # RGB-image width and height in pixels
             width = image.shape[1]
             height = image.shape[0]
+
+            if self.use_crop:
+                # Calculate crop boundaries in pixels
+                crop_x1 = int(self.x_crop_min * width)
+                crop_x2 = int(self.x_crop_max * width)
+                crop_y1 = int(self.y_crop_min * height)
+                crop_y2 = int(self.y_crop_max * height)
 
             # Initialize detection array and image annotator
             detection_array = Detection2DArray()
@@ -141,7 +149,7 @@ class ObjectDetector(Node):
                 # Prepare YOLO input
                 if self.use_crop:
                     #image[y1:y2, x1:x2]
-                    yolo_input = image[self.crop_y1:self.crop_y2, self.crop_x1:self.crop_x2]
+                    yolo_input = image[crop_y1:crop_y2, crop_x1:crop_x2]
                 else:
                     yolo_input = image
 
@@ -155,10 +163,10 @@ class ObjectDetector(Node):
                     
                     if self.use_crop:
                         # Adjust bounding box coordinates to the original image
-                        x1 += self.crop_x1
-                        y1 += self.crop_y1
-                        x2 += self.crop_x1
-                        y2 += self.crop_y1
+                        x1 += crop_x1
+                        y1 += crop_y1
+                        x2 += crop_x1
+                        y2 += crop_y1
 
                     # Calculate bounding box center
                     cx = float((x1 + x2) / 2)
@@ -214,7 +222,10 @@ class ObjectDetector(Node):
 
             # Visualize crop region
             if self.use_yolo and self.use_crop:
-                cv2.rectangle(annotated_image, (self.crop_x1, self.crop_y1), (self.crop_x2, self.crop_y2), (0, 0, 255), 3,)
+                cv2.rectangle(annotated_image, (crop_x1, crop_y1), (crop_x2, crop_y2), (0, 0, 255), 3,)
+
+            if self.use_yolo and self.filter_by_position:
+                cv2.rectangle(annotated_image, (int(self.x_limit_min * width), int(self.y_limit_min * height)), (int(self.x_limit_max * width), int(self.y_limit_max * height)), (0, 255, 0), 2)
 
             # Publish annotated image
             annotated_image_msg = self._bridge.cv2_to_imgmsg(annotated_image, encoding="bgr8")
