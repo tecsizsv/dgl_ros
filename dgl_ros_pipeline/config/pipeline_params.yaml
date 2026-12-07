@@ -29,7 +29,7 @@ grasp_client:
     camera_dim: [0.2, 0.2, 1.0]      # table collision box dimensions: x, y, z [m]
     back_wall_pos: [-0.23, 0.0, 0.28]   # table collision box center in world frame [m]
     back_wall_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
-    lift_height: 0.05               # height to lift the object to
+    lift_height: 0.05                 # height to lift the object to
     run_moveit: True                       # run MoveIt to plan and execute the grasp
     enable_file_logging: True       # enable runtime logging to file
     delay_between_movements: 5.0    # delay between movements in seconds
@@ -46,11 +46,11 @@ object_detector:
     use_yolo: True                          # False: publish a fixed bbox at the image center (for testing)
 
     # Image preprocessing
-    use_crop: False                          # enable image cropping before detection
-    crop_bounds: [0.25, 0.75, 0.25, 0.75]      # crop boundaries: x_min, x_max, y_min, y_max as fraction of image size (0..1)
+    use_crop: True                          # enable image cropping before detection
+    crop_bounds: [0.1, 0.95, 0.1, 0.95]     # crop boundaries: x_min, x_max, y_min, y_max as fraction of image size (0..1) [0.25, 0.75, 0.25, 0.75] 
 
     # Detection postprocessing
-    filter_by_position: True               # enable bbox center position filtering: drop detections whose bbox center is outside limits
-    position_limits: [0.0, 0.95, 0.18, 1.0]  # x_min, x_max, y_min, y_max as fraction of image size (0..1)
+    filter_by_position: True               # enable bbox center position filtering: drop detections whose bbox center is outside limits [0.0, 0.95, 0.18, 1.0]
+    position_limits: [0.25, 0.75, 0.25, 0.75]   # x_min, x_max, y_min, y_max as fraction of image size (0..1)
 
     enable_file_logging: False              # enable YOLO runtime logging to file
