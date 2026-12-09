@@ -50,7 +50,7 @@ def generate_launch_description():
 
     # Rosbag stuff
     rosbag_dir = "/workspaces/vision-based-rgp-devcontainer/rosbags"
-    rosbag_name_arg = DeclareLaunchArgument('rosbag', default_value='mug_aligned', description='Name of the rosbag to play.')
+    rosbag_name_arg = DeclareLaunchArgument('rosbag', default_value='bottle_front_01', description='Name of the rosbag to play.')
     rosbag_path = PathJoinSubstitution([rosbag_dir, LaunchConfiguration("rosbag"),])
     
     bag_play = ExecuteProcess(

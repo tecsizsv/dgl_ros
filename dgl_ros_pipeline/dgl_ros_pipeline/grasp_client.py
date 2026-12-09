@@ -145,6 +145,8 @@ class GraspClient(Node):
             MarkerArray, 'grasp_markers', 10)
         self._target_pose_pub = self.create_publisher(
             PoseStamped, 'target_pose', 10)
+        self._target_pose__marker_pub = self.create_publisher(
+            Marker, 'target_pose_marker', 10)
         self._collision_object_pub= self.create_publisher(
             CollisionObject, '/collision_object', 10)
         # endregion 
@@ -543,6 +545,7 @@ class GraspClient(Node):
         """ Process the action result: visualize the grasp candidates and execute the best one."""
         try:
             response = future.result()
+            needs_recovery = False
             self.metrics.grasp_estimation_ms = self._elapsed_ms(self.grasp_estimation_start)
 
             result = response.result
@@ -559,15 +562,32 @@ class GraspClient(Node):
 
             if self.run_moveit:
                 if self.execute_grasp(result.grasp_candidates[0]):
-                    self.is_motion_phase_completed = True  # so that no new cycle starts
+                    self.is_motion_phase_completed = True  # so that no new cycle starts  
+                else:
+                    needs_recovery = self.metrics.outcome in ("PREGRASP_PLANNING_FAILED", "GRASP_PLANNING_FAILED")
+                    if not needs_recovery:
+                        self.is_motion_phase_completed = True
             else:
                 self.metrics.outcome = "GRASP_FOUND_NO_EXECUTION"
 
         except Exception as e:
             self.get_logger().error(f"Unexpected error: {e}")
             self.metrics.outcome = "ERROR"
+            if self.is_motion_phase_active:
+                 self.is_motion_phase_completed = True
         finally:
             self._log_cycle_end()
+
+            if needs_recovery:
+                self.get_logger().info("Returning to initial configuration.")
+                try:
+                    if not self._move_to_state("initial_configuration"):
+                        self.is_motion_phase_completed = True
+                        self.get_logger().error("Recovery failed.")
+                except Exception as e:
+                    self.is_motion_phase_completed = True
+                    self.get_logger().error(f"Recovery error: {e}")
+
             self.is_grasp_cycle_active = False      
             self.is_motion_phase_active = False    
 
@@ -592,12 +612,12 @@ class GraspClient(Node):
 
         #Create a marker for each grasp candidate and add it to the marker array
         for i in range(len(grasp_candidates)):
-            marker = self._create_grasp_marker(grasp_candidates[i], i)
+            marker = self._create_grasp_marker(grasp_candidates[i], i, color=(0.922, 0.114, 0.596, 1.0))
             marker_array.markers.append(marker)
 
         self._grasp_marker_pub.publish(marker_array)  
 
-    def _create_grasp_marker(self, grasp_candidate, marker_id):
+    def _create_grasp_marker(self, grasp_candidate, marker_id, color):
         """Create a gripper mesh marker at the pose of a grasp candidate."""
         marker = Marker()
         marker.header.frame_id = grasp_candidate.header.frame_id
@@ -612,10 +632,14 @@ class GraspClient(Node):
         marker.scale.x = marker.scale.y = marker.scale.z = 1.0
 
         # Set marker color
-        marker.color.r = 0.922
-        marker.color.g = 0.114
-        marker.color.b = 0.596
-        marker.color.a = 1.0
+        # marker.color.r = 0.922
+        # marker.color.g = 0.114
+        # marker.color.b = 0.596
+        # marker.color.a = 1.0
+        marker.color.r = color[0]
+        marker.color.g = color[1]
+        marker.color.b = color[2]
+        marker.color.a = color[3]
 
         return marker
 # endregion
@@ -631,6 +655,7 @@ class GraspClient(Node):
 
         # Publish the target pose for visualization and debug purposes
         self._target_pose_pub.publish(grasp_candidate)
+        self._target_pose__marker_pub.publish(self._create_grasp_marker(grasp_candidate, 0, color=(0.1, 0.114, 0.1, 1.0)))
 
 
         self.is_motion_phase_active = True  # Set the flag to indicate that MoveIt execution has started
