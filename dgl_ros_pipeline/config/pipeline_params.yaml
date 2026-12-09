@@ -7,12 +7,12 @@ camera_base_tf:
   ros__parameters:
     # 5G lab: x 0.0, y 0.0, z 1.95, roll 0.0, pitch 1.5707963, yaw 0.0
     # Other camera:
-    x: 0.18                       # [m] 0.22 ->0      
-    y: 0.566                        # [m]  0.615 -> 0.6223 
-    z: 0.65545                        # camera height above the table [m] 0.18 -> 0.42913
-    roll: -0.05084                     # rotation around the x-axis [rad] 0.0 -> -0.04029
-    pitch: 0.89945                      # rotation around the y-axis [rad] 0.6 -> 0.60225
-    yaw: -0.59           # rotation around the z-axis [rad] -0.785 -> -0.72404
+    x: 0.18                       # [m] 
+    y: 0.566                        # [m]  0.6223 
+    z: 0.615                        # camera height above the table [m] 0.42913
+    roll: -0.05084                     # rotation around the x-axis [rad]  -0.04029
+    pitch: 0.89945                      # rotation around the y-axis [rad]  0.60225
+    yaw: -0.59           # rotation around the z-axis [rad]  -0.72404
 
 agent:
   ros__parameters:
@@ -30,7 +30,7 @@ grasp_client:
     back_wall_pos: [-0.23, 0.0, 0.28]   # table collision box center in world frame [m]
     back_wall_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
     lift_height: 0.05                 # height to lift the object to
-    run_moveit: True                       # run MoveIt to plan and execute the grasp
+    run_moveit: False                       # run MoveIt to plan and execute the grasp
     enable_file_logging: True       # enable runtime logging to file
     delay_between_movements: 5.0    # delay between movements in seconds
 
@@ -43,7 +43,7 @@ object_detector:
     
     confidence_threshold: 0.45              # detection confidence threshold (0..1)
     device: "cuda:0"                        # device to run YOLO on: "cuda:0" (GPU) or "cpu"
-    use_yolo: False                          # False: publish a fixed bbox at the image center (for testing)
+    use_yolo: True                          # False: publish a fixed bbox at the image center (for testing)
 
     # Image preprocessing
     use_crop: True                          # enable image cropping before detection
