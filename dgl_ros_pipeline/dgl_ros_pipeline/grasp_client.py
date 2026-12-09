@@ -103,6 +103,7 @@ class GraspClient(Node):
         self.experiment_id = self.get_parameter('experiment_id').value
         self.log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
         # endregion
+        # endregion
 
         # region Initialize camera intrinsics
         # -> updated from the CameraInfo message (/camera/camera/color/camera_info)
@@ -189,7 +190,6 @@ class GraspClient(Node):
 
         self.get_logger().info('Grasp client is ready to receive detections.')
 
-
     def _initialize_moveit(self):
         """Initialize MoveItPy, planning components and the planning scene monitor when the robot is available."""
 
@@ -229,7 +229,7 @@ class GraspClient(Node):
         self._add_collision_object("table", self.world_frame, self.table_pos, self.table_dim)
         self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
         self._add_collision_object("back_wall", self.world_frame, self.back_wall_pos, self.back_wall_dim)
-        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.46])
+        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.43])
 
         self.get_logger().info('MoveItPy initialized.')
 
@@ -665,6 +665,7 @@ class GraspClient(Node):
         # Publish the target pose for visualization and debug purposes
         self._target_pose_pub.publish(grasp_candidate)
         self._target_pose__marker_pub.publish(self._create_grasp_marker(grasp_candidate, 0, color=(0.1, 0.114, 0.1, 1.0)))
+
 
         self.is_motion_phase_active = True  # Set the flag to indicate that MoveIt execution has started
         self.get_logger().info("◯★•✦.․✦•★◯ Grasping sequence started. ◯★•✦.․✦•★◯\n" \
