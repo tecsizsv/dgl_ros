@@ -84,7 +84,7 @@ class GraspClient(Node):
             ]
         )
 
-        # Read parameter values
+        # region  Read parameter values
         self.world_frame = self.get_parameter('world_frame').value
         self.z_min = self.get_parameter('z_min').value
         self.z_max = self.get_parameter('z_max').value
@@ -102,6 +102,7 @@ class GraspClient(Node):
         self.enable_file_logging = self.get_parameter('enable_file_logging').value
         self.experiment_id = self.get_parameter('experiment_id').value
         self.log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
+        # endregion
 
         # Initialize camera intrinsics: updated from the CameraInfo message (/camera/camera/color/camera_info)
         self.fx = None
@@ -132,7 +133,7 @@ class GraspClient(Node):
         #       3. The action name: 'sample_grasp_poses'
         self._action_client = ActionClient(self, SampleGraspPoses, 'sample_grasp_poses')
 
-        # Initialize subscribers and publishers
+        # region  Initialize subscribers and publishers
         self._detection_sub = self.create_subscription(
             Detection2DArray, 'detections', self.detection_callback, 10)
         self._camera_info_sub = self.create_subscription(
@@ -146,7 +147,8 @@ class GraspClient(Node):
             PoseStamped, 'target_pose', 10)
         self._collision_object_pub= self.create_publisher(
             CollisionObject, '/collision_object', 10)
-           
+        # endregion 
+
         # Configure file logger
         if self.enable_file_logging:
             self._setup_file_logger(self.log_dir)
@@ -176,7 +178,6 @@ class GraspClient(Node):
             self.get_logger().info('Running without MoveItPy.')
         
         self.get_logger().info('Grasp client is ready to receive detections.')
-
 
     def _initialize_moveit(self):
         """Initialize MoveItPy, planning components and the planning scene monitor when the robot is available."""
@@ -217,7 +218,7 @@ class GraspClient(Node):
         self._add_collision_object("table", self.world_frame, self.table_pos, self.table_dim)
         self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
         self._add_collision_object("back_wall", self.world_frame, self.back_wall_pos, self.back_wall_dim)
-        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.46])
+        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.43])
 
         self.get_logger().info('MoveItPy initialized.')
 
@@ -630,6 +631,7 @@ class GraspClient(Node):
 
         # Publish the target pose for visualization and debug purposes
         self._target_pose_pub.publish(grasp_candidate)
+
 
         self.is_motion_phase_active = True  # Set the flag to indicate that MoveIt execution has started
         self.get_logger().info("◯★•✦.․✦•★◯ Grasping sequence started. ◯★•✦.․✦•★◯\n" \
