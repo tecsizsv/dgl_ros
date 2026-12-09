@@ -152,7 +152,7 @@ class GraspClient(Node):
             MarkerArray, 'grasp_markers', 10)
         self._target_pose_pub = self.create_publisher(
             PoseStamped, 'target_pose', 10)
-        self._target_pose__marker_pub = self.create_publisher(
+        self._target_pose_marker_pub = self.create_publisher(
             Marker, 'target_pose_marker', 10)
         self._collision_object_pub= self.create_publisher(
             CollisionObject, '/collision_object', 10)
@@ -664,7 +664,7 @@ class GraspClient(Node):
 
         # Publish the target pose for visualization and debug purposes
         self._target_pose_pub.publish(grasp_candidate)
-        self._target_pose__marker_pub.publish(self._create_grasp_marker(grasp_candidate, 0, color=(0.1, 0.114, 0.1, 1.0)))
+        self._target_pose_marker_pub.publish(self._create_grasp_marker(grasp_candidate, 0, color=(0.1, 0.114, 0.1, 1.0)))
 
 
         self.is_motion_phase_active = True  # Set the flag to indicate that MoveIt execution has started
