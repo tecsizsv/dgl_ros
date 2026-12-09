@@ -84,7 +84,7 @@ class GraspClient(Node):
             ]
         )
 
-        # Read parameter values
+        # region Read parameter values
         self.world_frame = self.get_parameter('world_frame').value
         self.z_min = self.get_parameter('z_min').value
         self.z_max = self.get_parameter('z_max').value
@@ -102,37 +102,44 @@ class GraspClient(Node):
         self.enable_file_logging = self.get_parameter('enable_file_logging').value
         self.experiment_id = self.get_parameter('experiment_id').value
         self.log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
+        # endregion
 
-        # Initialize camera intrinsics: updated from the CameraInfo message (/camera/camera/color/camera_info)
+        # region Initialize camera intrinsics
+        # -> updated from the CameraInfo message (/camera/camera/color/camera_info)
         self.fx = None
         self.fy = None
         self.cx = None
         self.cy = None
+        # endregion
 
-        # Initialize state flags:
+        # region Initialize state flags
         self.is_grasp_cycle_active = False # an action is running or not
         self.has_valid_intrinsics = False # successful camera parameter update
         self.is_motion_phase_active = False # motion phase started or not
         self.is_motion_phase_completed = False # only true when the motion phase was successful
         self.is_robot_program_running = False
         self.is_moveit_initialized = False
+        # endregion
 
-        # Initialize grasp cycle counters
+        # region Initialize grasp cycle counters
         self.cycle_id = 0
         self.metrics = CycleMetrics()
+        # endregion
 
-        # Initialize TF buffer and listener
+        # region Initialize TF buffer and listener
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
+        # endregion
 
-        # Initialize action client
+        # region Initialize action client
         #   Three arguments:
         #       1. A ROS 2 node to add the action client to: self (aka. GraspClient)
         #       2. The type of the action: SampleGraspPoses
         #       3. The action name: 'sample_grasp_poses'
         self._action_client = ActionClient(self, SampleGraspPoses, 'sample_grasp_poses')
+        # endregion
 
-        # Initialize subscribers and publishers
+        # region Initialize subscribers and publishers
         self._detection_sub = self.create_subscription(
             Detection2DArray, 'detections', self.detection_callback, 10)
         self._camera_info_sub = self.create_subscription(
@@ -148,6 +155,7 @@ class GraspClient(Node):
             Marker, 'target_pose_marker', 10)
         self._collision_object_pub= self.create_publisher(
             CollisionObject, '/collision_object', 10)
+        # endregion
            
         # Configure file logger
         if self.enable_file_logging:
@@ -170,13 +178,15 @@ class GraspClient(Node):
             f'  Grasp markers:      {self._grasp_marker_pub.topic_name}\n'
             f'  Movement delay:     {self.delay_between_movements} seconds'
         )
-        
+
+        # region Initialize MoveIt
         if self.run_moveit:
             self._initialization_timer = self.create_timer(1.0, self._initialize_moveit)
             self.get_logger().info('Waiting for robot connection...')
         else:
             self.get_logger().info('Running without MoveItPy.')
-        
+        # endregion
+
         self.get_logger().info('Grasp client is ready to receive detections.')
 
 
@@ -453,8 +463,8 @@ class GraspClient(Node):
         x_world_max = P_w[0].max() + self.margin
         y_world_min = P_w[1].min() - self.margin
         y_world_max = P_w[1].max() + self.margin
-        z_world_min = self.z_min
-        z_world_max = self.z_max               
+        z_world_min = self.z_min - self.margin 
+        z_world_max = self.z_max + self.margin             
 
         workspace = [x_world_min, x_world_max, y_world_min, y_world_max, z_world_min, z_world_max]
         self.metrics.workspace_volume_m3 = float((x_world_max-x_world_min)*(y_world_max-y_world_min)*(z_world_max-z_world_min))

@@ -20,17 +20,17 @@ agent:
 
 grasp_client:
   ros__parameters:
-    z_min: -0.03                   # lower workspace boundary along world z [m]
-    z_max: 0.15                      # upper workspace boundary along world z [m] (height of the tallest expected object)
+    z_min: 0.0                   # lower workspace boundary along world z [m]
+    z_max: 0.1                     # upper workspace boundary along world z [m] (height of the tallest expected object)
     margin: 0.05                    # extra space added around the projected bbox in x and y [m]
-    table_pos: [0.37, 0.0, -0.05]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
-    table_dim: [0.7, 1.0, 0.1]      # table collision box dimensions: x, y, z [m]
+    table_pos: [0.55, 0.0, -0.05]   # table collision box center in world frame [m] [0.37, 0.0, -0.28] 
+    table_dim: [1.1, 1.52, 0.1]      # table collision box dimensions: x, y, z [m]
     camera_pos: [0.22, 0.615, 0.2]   # table collision box center in world frame [m]
     camera_dim: [0.2, 0.2, 1.0]      # table collision box dimensions: x, y, z [m]
     back_wall_pos: [-0.23, 0.0, 0.28]   # table collision box center in world frame [m]
     back_wall_dim: [0.1, 2.0, 2.0]      # table collision box dimensions: x, y, z [m]
     lift_height: 0.05                 # height to lift the object to
-    run_moveit: True                       # run MoveIt to plan and execute the grasp
+    run_moveit: False                       # run MoveIt to plan and execute the grasp
     enable_file_logging: True       # enable runtime logging to file
     delay_between_movements: 5.0    # delay between movements in seconds
 
