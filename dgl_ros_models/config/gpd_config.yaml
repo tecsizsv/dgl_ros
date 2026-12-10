@@ -36,11 +36,12 @@ image_geometry_filename = 0
 # init_bite = 0.01
  
 # OnRobot RG2 (estimated, to be measured and checked against the datasheet)
-finger_width = 0.004 # TODO: measure it
-hand_outer_diameter = 0.098 # = max_aperture (0.09) + 2 * finger_width
-hand_depth = 0.042 # TODO: measure it
-hand_height = 0.036
-init_bite = 0.01
+finger_width = 0.012 # TODO: measure it
+hand_outer_diameter = 0.124 # = max_aperture (0.09) + 2 * finger_width
+hand_depth = 0.03 # TODO: measure it
+hand_height = 0.01
+init_bite = 0.007  #0.01
+
 
 # ==== GRASP IMAGE GEOMETRY ==== (m)
 # Leave as is (because it should be same as what the neural network was trained on):
@@ -82,9 +83,10 @@ remove_outliers = 1
 #   table ~1.5 x 1.37 m, camera 1.95 m above the table
 #workspace = -0.4 0.9 -0.72 0.78 0 1.95 #full table, from the table to the camera
 #workspace = -0.4 0.4 -0.72 0.78 0 1.6 #not the full table, from above the talbe to the camera
-workspace = -0.4 0.9 -0.72 0.78 0 1.75 #full table, from above the talbe to the camera
+workspace = -2.0 2.0 -2.0 2.0 0.0 2.0 #full table, from above the talbe to the camera
 camera_position = 0 0 0 # before: 0 0.3 1
 sample_above_plane = 1
+normals_radius = 0.025
 # normals_radius = 0.030   (default)
 # refine_normals_k = 0     (default)
 
@@ -98,9 +100,9 @@ sample_above_plane = 1
 #   deepen_hand: if the hand is pushed further onto the object
 #   friction_coeff: angle of the friction cone in degrees
 #   min_viable: minimum number of points required on each side to count as antipodal
-num_samples = 500
+num_samples = 1000
 num_threads = 4
-nn_radius = 0.03 #~0.01-0.03 based on object size
+nn_radius = 0.02 #~0.01-0.03 based on object size
 hand_axes = 2
 num_orientations = 16
 num_finger_placements = 10
@@ -117,16 +119,23 @@ deepen_hand = 0
 #   filter_approach_direction: turn approach direction filtering on/off
 #   direction: the approach direction to compare against, in the POINT CLOUD frame
 #   thresh_rad: angle in radians above which grasps are filtered
-workspace_grasps = -0.4 0.9 -0.72 0.78 0 1.7
-min_aperture = 0.0 #fully closed
+workspace_grasps = -2.0 2.0 -2.0 2.0 0.0 2.0
+min_aperture = 0.02 #fully closed
 max_aperture = 0.1
 
 filter_approach_direction = 1
 # direction: world "down" expressed in camera_depth_optical_frame (127 lab camera pose)
 #   -> depends on the camera pose: recompute as -(3rd row of R from world <- camera) if the camera moves
 #   -> 5G Lab (camera looking straight down): 0 0 1
-direction = 0.07 0.362 0.932
-thresh_rad = 1.5
+# direction = 0.07 0.362 0.932
+
+# In world frame vector along  Z axis
+direction = -0.020963 0.515147 0.856846
+thresh_rad = 1.55 #1.5
+
+# In camera optical frame vector along Z axis
+# direction = 0 0 1
+# thresh_rad = 1.5 #1.5
 
 # === CLUSTERING ===
 #   min_inliers: minimum number of inliers per cluster; set to 0 to turn off clustering

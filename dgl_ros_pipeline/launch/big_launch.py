@@ -73,8 +73,8 @@ def generate_launch_description():
         ),
         launch_arguments={
             "json_file_path": os.path.join(dgl_share, "config", "camera_config_1209.json",),
-            "depth_module.profile": "848x480x15",
-            "rgb_camera.profile": "848x480x15",
+            # "depth_module.profile": "848x480x15",
+            # "rgb_camera.profile": "848x480x15",
             "config_file": os.path.join(dgl_share, "config", "camera_filters.yaml"),
         }.items(),
         condition=UnlessCondition(LaunchConfiguration('use_bag')),

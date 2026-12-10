@@ -228,7 +228,7 @@ class GraspClient(Node):
         self._add_collision_object("table", self.world_frame, self.table_pos, self.table_dim)
         self._add_collision_object("camera", self.world_frame, self.camera_pos, self.camera_dim)
         self._add_collision_object("back_wall", self.world_frame, self.back_wall_pos, self.back_wall_dim)
-        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.0], [0.37, 0.56, 0.43])
+        self._add_collision_object("robot_table", self.world_frame, [0.0, 0.0, 0.02], [0.37, 0.56, 0.43])
 
         self.get_logger().info('MoveItPy initialized.')
 
@@ -463,6 +463,7 @@ class GraspClient(Node):
         y_world_min = P_w[1].min() - self.margin
         y_world_max = P_w[1].max() + self.margin
         z_world_min = self.z_min - self.margin 
+        # z_world_min = self.z_min
         z_world_max = self.z_max + self.margin             
 
         workspace = [x_world_min, x_world_max, y_world_min, y_world_max, z_world_min, z_world_max]
