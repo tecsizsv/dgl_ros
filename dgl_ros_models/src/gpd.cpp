@@ -14,6 +14,9 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
 
 using dgl_ros_interfaces::action::SampleGraspPoses;
 using sensor_msgs::msg::PointCloud2;
@@ -23,6 +26,20 @@ typedef pcl::PointCloud<pcl::PointXYZRGBA> PointCloudRGBA;
 
 namespace dgl_models
 {
+
+std::string getTimestamp()
+{
+  const auto now = std::chrono::system_clock::now();
+  const auto time = std::chrono::system_clock::to_time_t(now);
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+    now.time_since_epoch()) % 1000;
+
+  std::ostringstream timestamp;
+  timestamp << std::put_time(std::localtime(&time), "%Y-%m-%d %H:%M:%S")
+            << "." << std::setfill('0') << std::setw(3) << ms.count();
+
+  return timestamp.str();
+}
 
 Gpd::Gpd(rclcpp::NodeOptions& options) : GpdAgent(options)
 {
@@ -51,13 +68,14 @@ Gpd::Gpd(rclcpp::NodeOptions& options) : GpdAgent(options)
       std::filesystem::create_directories(log_dir);
       auto file_path = log_dir / ("grasp_server_" + experiment_id + ".csv");
       metrics_file_.open(file_path);
-      metrics_file_ << "timestamp_ns,cloud_point_count,cropped_point_count,gpd_ms\n";
+      metrics_file_ << "timestamp,cycle_id,cloud_point_count,cropped_point_count,gpd_ms\n";
     }
 }
 
 SampleGraspPoses::Result::SharedPtr Gpd::actionFromObs(std::shared_ptr<GpdObserver> observer, GoalSharedPtr goal)
 {
   const auto& workspace = goal->workspace; // workspace = (xmin xmax ymin ymax zmin zmax)
+  const auto cycle_id = goal->cycle_id;
 
   RCLCPP_INFO(this->get_logger(), "New action received...");
   RCLCPP_INFO_STREAM(this->get_logger(), "Workspace size: " << workspace.size());
@@ -130,7 +148,7 @@ SampleGraspPoses::Result::SharedPtr Gpd::actionFromObs(std::shared_ptr<GpdObserv
       //my code: Log metrics to file
       if (metrics_file_.is_open())
       {
-        metrics_file_ << now().nanoseconds() << "," << cloud_point_count << ",0,None" << std::endl;
+        metrics_file_ << getTimestamp() << "," << cycle_id << ","<< cloud_point_count << ",0," << std::endl;
       }
 
       return std::make_shared<SampleGraspPoses::Result>();
@@ -201,7 +219,7 @@ SampleGraspPoses::Result::SharedPtr Gpd::actionFromObs(std::shared_ptr<GpdObserv
   //my code: Log metrics to file
   if (metrics_file_.is_open())
   {
-    metrics_file_ << now().nanoseconds() << "," << cloud_point_count << ","<< cropped_point_count << ","<< gpd_ms << std::endl;
+    metrics_file_ << getTimestamp() << "," << cycle_id << "," << cloud_point_count << ","<< cropped_point_count << ","<< gpd_ms << std::endl;
   }
 
   return result;

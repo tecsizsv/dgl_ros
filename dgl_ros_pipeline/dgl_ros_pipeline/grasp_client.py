@@ -103,7 +103,6 @@ class GraspClient(Node):
         self.experiment_id = self.get_parameter('experiment_id').value
         self.log_dir = Path( self.get_parameter('log_dir').value)/ 'grasp_client'
         # endregion
-        # endregion
 
         # region Initialize camera intrinsics
         # -> updated from the CameraInfo message (/camera/camera/color/camera_info)
@@ -509,6 +508,7 @@ class GraspClient(Node):
             goal_msg = SampleGraspPoses.Goal()
             goal_msg.action_name =  'sample_grasp_poses'
             goal_msg.workspace = workspace
+            goal_msg.cycle_id = self.cycle_id
 
             self.get_logger().debug('Waiting for action server...')
             if not self._action_client.wait_for_server(timeout_sec=10):

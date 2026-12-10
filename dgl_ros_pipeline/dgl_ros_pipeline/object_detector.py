@@ -104,7 +104,7 @@ class ObjectDetector(Node):
         handler = logging.FileHandler(log_dir / f'object_detector_{model_name}_{self.experiment_id}.csv', encoding='utf-8')
         self._file_logger.addHandler(handler)
         
-        self._file_logger.info("timestamp,yolo_processing_ms") #log the header once
+        self._file_logger.info("timestamp,yolo_processing_ms,class_name,confidence") #log the header once
 
         handler.setFormatter(logging.Formatter('%(asctime)s.%(msecs)03d,%(message)s', '%Y-%m-%d %H:%M:%S'))
 
@@ -155,6 +155,9 @@ class ObjectDetector(Node):
 
                 # Run YOLO
                 result = self._model(yolo_input, verbose=False, conf=self.confidence_threshold, device=self.device)[0]
+
+                first_class_name = ''
+                first_confidence = ''
 
                 # Process and filter detections
                 for box in result.boxes:
@@ -208,12 +211,17 @@ class ObjectDetector(Node):
                     hypothesis.hypothesis.score = score
 
                     detection.results.append(hypothesis)
-                    detection_array.detections.append(detection)  
+                    detection_array.detections.append(detection)
 
-                # Log YOLO processing time [ms] (yolo_processing_ms)
+                    if len(detection_array.detections) == 1:
+                        first_class_name = class_name
+                        first_confidence = score  
+
+                # Log YOLO metrics
                 if self.enable_file_logging:
-                    self._file_logger.info(sum(result.speed.values()))
-                
+                    yolo_processing_ms = sum(result.speed.values())
+                    self._file_logger.info(f"{yolo_processing_ms},"f"{first_class_name},{first_confidence}")
+
             # Publish detections
             self._detections_pub.publish(detection_array)
 

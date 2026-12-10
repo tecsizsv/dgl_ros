@@ -3,6 +3,7 @@ string action_name
 # size of workspace as in config file based on bounding box
 #(xmin xmax ymin ymax zmin zmax)
 float64[6] workspace
+uint64 cycle_id
 ---
 # result sent from server to client
 # grasp poses
